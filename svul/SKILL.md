@@ -95,6 +95,16 @@ Spawn one background agent per ticket. Each brief carries:
 When an agent reports, read its diff yourself before passing on "ready". Relay decisions it raises
 to the user. A related gap it finds gets its own ticket, written with the `linear-ticket` skill.
 
+For a large or risky change (new storage, crypto, migrations, anything on the donation path), get a
+second opinion from a fresh read-only agent. It must not be the one that wrote the code.
+
+- **Design questions** (which hook, a migration or not): ask it to weigh existing customers, new
+  customers and the long term, citing file:line.
+- **Before review:** a full code review of the branch diff, with findings ranked as blocker,
+  should-fix or nit, each with a failure scenario. Send the fixes back to the author agent.
+- **Sibling products:** check them for the same fix (e.g. LearnDash in
+  `stellarwp/learndash-core`). They often solved the same trigger or migration question.
+
 ## 4. Docker
 
 Several agents running wp-env at once exhaust Docker memory, and the full suite gets killed with
@@ -110,12 +120,16 @@ Use the `qa-video` skill, with these overrides:
 
 - **Local only.** The before half shows the problem working, so never attach it to GitHub. It goes
   to Linear in step 6.
+- **Narrated:** record with `QA_VOICE=kokoro:af_heart`, the open-source voice that runs locally,
+  so caption text never leaves the machine. Write captions to be spoken: no version numbers,
+  symbols, URLs or code. Do setup and code swaps before recording or while a card is on screen.
 - **Files:** `~/Downloads/give-svul-<n>-<topic>-qa.webm`, `-before.png` and `-after.png`.
 - **A recording folder of its own** for each agent (`scratchpad/svul-<n>-qa/`). Agents sharing a
   `QA_OUT` folder overwrite each other's video. Check the final video's checksum against the agent's
   own folder.
-- **Ports:** each agent uses its own dev site. If `--auto-port` collides, set `WP_ENV_PORT` to a
-  free port.
+- **Ports:** each agent uses its own dev site, started with `WP_ENV_PORT` set to a port checked
+  free with `lsof`, because `--auto-port` collides when agents start together. After a restart,
+  set `WP_DEBUG_DISPLAY` to false again, or PHP notices cover the admin pages.
 - **External services:** fake them in a site mu-plugin (Stripe HTTP client, `pre_http_request` for
   givewp.com). Never use real keys, and never call a real external service.
 - **Before and after:** copy the base version of the changed files over the branch
@@ -153,7 +167,13 @@ Diff: [<base>...fix/SVUL-<n>](https://github.com/impress-org/<repo>/compare/<bas
 
 New tests, how many fail on the base, suites run and counts.
 
-**QA video**
+**CI**
+
+* [WordPress Tests](<run url>): pass.
+* [Static Analysis](<run url>), [PHP Compatibility](<run url>), [Plugin Check](<run url>): pass.
+* [E2E Tests](<run url>): pass, or the runner error with a link to the control run.
+
+**QA video** (narrated)
 
 One paragraph: what the before and after show, and what was faked.
 
@@ -189,6 +209,9 @@ gh workflow run plugin-check.yml --ref fix/SVUL-<n> -f head-ref=fix/SVUL-<n> -f 
 - Fix a red run on the branch with another neutral one-line commit, push, and run again.
 - A runner error such as "Cannot connect to the Docker daemon" isn't the change's fault. Re-run
   only the failed jobs with `gh run rerun <id> --failed`, and stagger the reruns.
+- If the rerun fails the same way, dispatch the same workflow on the release branch as a control
+  run. Link that control run in the comment to show the failure isn't the change.
+- Results still apply after a message-only rewrite (same tree). Check with `git diff <old> <new>`.
 
 ## 8. Close out
 
