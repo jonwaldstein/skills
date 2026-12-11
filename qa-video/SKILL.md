@@ -62,6 +62,35 @@ Captions:
 - About 3 words a second, at least 4 seconds each. `recorder.js` times them for you.
 - They sit in the browser's top layer (a `popover` element), so modal backdrops can't blur them.
 
+Voice-over (optional):
+
+- Set `QA_VOICE=kokoro:af_heart` to have every caption and card read aloud by Kokoro, an
+  open-source voice model (Apache 2.0) that runs on this machine. `finish()` mixes the voice into
+  the `.webm` as an audio track with ffmpeg.
+  - Nothing leaves the machine, so it's safe for private recordings.
+  - `QA_VOICE=Samantha` (any macOS voice) also works, but sounds robotic.
+- One-time setup:
+
+  ```sh
+  brew install ffmpeg espeak-ng uv
+  mkdir -p ~/.local/share/kokoro && cd ~/.local/share/kokoro
+  uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python kokoro soundfile pip
+  .venv/bin/python -m spacy download en_core_web_sm
+  ```
+
+- How the timing works:
+  - The model loads once, before the video starts.
+  - Each caption shows first, and its voice is placed at that moment.
+  - The screen holds for the speech plus 0.3 s, so don't pad scripts with fixed `sleep()` calls.
+  - Do slow setup (code swaps, seeding, opcache waits) before the video starts or while a card is up.
+- Write captions to be heard:
+  - Short, plain sentences.
+  - Spell out symbols, and keep URLs and code on screen, not in the caption.
+  - Keep cards under about 12 seconds of speech.
+- Check the result:
+  - `ffprobe` should list an `opus` audio stream.
+  - A frame taken just before each voice onset (`silencedetect`) should already show its caption.
+
 Things a browser recording can't show directly:
 
 - An open native `<select>`. Use `showSelect(selector)` to expand it into a list on the page.
