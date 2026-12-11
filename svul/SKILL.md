@@ -166,6 +166,12 @@ Diff: [<base>...fix/SVUL-<n>](https://github.com/impress-org/<repo>/compare/<bas
 
 * Decisions, risks, real-world checks the tests can't prove, and existing bugs found along the way.
 
+**How to QA**
+
+Numbered steps a QA person can follow without the code: the screen, the action, what they should
+see. Cover the normal flows that must keep working, real-gateway or real-key checks the tests
+can't do, and the refused case. Start from the ticket's "How to check".
+
 **Tests**
 
 New tests, how many fail on the base, suites run and counts.
