@@ -70,8 +70,12 @@ Spawn one background agent per ticket. Each brief carries:
   - Stop the wp-env instances when done.
 - **Changelog:** `changelog/<descriptive-name>.yaml` with `type: security`, one outcome sentence,
   no ticket ID in the filename.
-- **Commits:** a single line such as `Security: add additional validation to ...`, with only the
-  co-author trailer. Never a bare `@since`.
+- **Commits:** a single line with an ordinary prefix (`Fix:`, `Tests:`, `Chore:`) and neutral
+  wording that reads like any other fix, e.g. `Fix: apply subscription module route settings in
+  gateway routes`.
+  - Never `Security:`, and never words like security, vulnerability, exploit, bypass,
+    unauthenticated or attacker. People watching the public repo read commit subjects.
+  - Only the co-author trailer. Never a bare `@since`.
 - **Hands off:** no pushing, no PR, no Linear edits, and no external review services.
 - **Gaps:** if a sibling repo matters (gateway add-ons, give-stripe), clone it from `impress-org`
   on GitHub (`gh repo clone impress-org/<repo>` into the scratchpad). Never write "not checked
@@ -177,7 +181,9 @@ gh workflow run plugin-check.yml --ref fix/SVUL-<n> -f head-ref=fix/SVUL-<n> -f 
 - Wait for every run in the background (`gh run list --branch fix/SVUL-<n> --event workflow_dispatch`),
   not by polling in the foreground.
 - Add the results to each Linear comment.
-- Fix a red run on the branch with another one-line `Security:` commit, push, and run again.
+- Fix a red run on the branch with another neutral one-line commit, push, and run again.
+- A runner error such as "Cannot connect to the Docker daemon" isn't the change's fault. Re-run
+  only the failed jobs with `gh run rerun <id> --failed`, and stagger the reruns.
 
 ## 8. Close out
 
