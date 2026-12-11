@@ -57,6 +57,11 @@ Spawn one background agent per ticket. Each brief carries:
   and a short summary as a fallback.
 - **Fix:** the narrowest fix, at the root cause where all callers route through. Read the repo's
   AGENTS.md and the relevant `docs/architecture/` file first.
+- **Protect the donation flow above all:**
+  - Nothing a fix adds may throw, fatal or block a donation, a renewal or a webhook.
+  - Catch failures and fall back to the old safe behaviour.
+  - Never write a value that can't be read back.
+  - The report lists every way the change could stop a donation, and how each one is handled.
 - **Repo rules:**
   - `@since TBD` docblocks on everything new or changed.
   - Code comments describe the code, never the change. No ticket IDs, no em dashes.
