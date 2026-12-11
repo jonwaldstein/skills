@@ -57,6 +57,9 @@ Spawn one background agent per ticket. Each brief carries:
   and a short summary as a fallback.
 - **Fix:** the narrowest fix, at the root cause where all callers route through. Read the repo's
   AGENTS.md and the relevant `docs/architecture/` file first.
+- **Keep scope narrow:** anything the diff didn't cause and the ticket doesn't need gets its own
+  Linear ticket, never a fix on this branch. That includes older bugs, sibling gaps and other
+  gateways. Reviewers list them under "Separate issues for Linear".
 - **Protect the donation flow above all:**
   - Nothing a fix adds may throw, fatal or block a donation, a renewal or a webhook.
   - Catch failures and fall back to the old safe behaviour.
