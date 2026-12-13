@@ -43,9 +43,20 @@ at every step, check them, and attach the video and the key screenshots to the p
 ## Recording
 
 Use [recorder.js](recorder.js) from this skill. It wraps Playwright and gives you `card`,
-`caption`, `go`, `login`, `snap`, `showSelect` and `finish`. Set `QA_BASE` to the site URL and
-`QA_OUT` to a folder that only this recording uses, because `start()` empties it first. Parallel
-recordings that share a folder overwrite each other.
+`caption`, `go`, `login`, `snap`, `showSelect`, `click`, `type`, `moveTo` and `finish`. Set
+`QA_BASE` to the site URL and `QA_OUT` to a folder that only this recording uses, because `start()`
+empties it first. Parallel recordings that share a folder overwrite each other.
+
+The cursor:
+
+- Every page shows a drawn mouse cursor, so a viewer can see what gets clicked. It stays above modal
+  dialogs and keeps its place across page loads.
+- Use `click(selector)` and `type(selector, text)` for every step the viewer should follow. They
+  glide the cursor to the target, pause, show a ring on the press, and type at a person's pace.
+  A plain `page.click` jumps there instead, which is fine for setup the viewer doesn't need to see.
+- `moveTo(selector)` points at something without clicking, for "this is the new setting" moments.
+- Don't leave the cursor resting on a link: Chromium shows the link's address in the corner.
+  `moveTo` an empty part of the page before a caption that holds the screen.
 
 The video's structure:
 

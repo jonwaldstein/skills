@@ -93,6 +93,54 @@ async function checkout(ref, waitMs = 6000) {
     await sleep(waitMs);
 }
 
+/*
+ * A visible mouse cursor, so a viewer can follow what is clicked. It lives in the top layer like the
+ * captions, follows mouse events, keeps its place across page loads, and shows a ring on each press.
+ */
+const CURSOR_SCRIPT = `(() => {
+    if (window.top !== window) return;
+    let saved = null;
+    try { saved = JSON.parse(sessionStorage.getItem('qa-cursor') || 'null'); } catch (e) {}
+    let el;
+    const raise = () => {
+        try { el.hidePopover(); el.showPopover(); } catch (e) {}
+    };
+    const place = (x, y) => {
+        if (!el) return;
+        el.style.transform = 'translate(' + x + 'px,' + y + 'px)';
+        try { sessionStorage.setItem('qa-cursor', JSON.stringify([x, y])); } catch (e) {}
+        if (document.querySelector(':modal')) raise();
+    };
+    const install = () => {
+        el = document.createElement('div');
+        el.id = 'qa-cursor';
+        el.setAttribute('popover', 'manual');
+        el.style.cssText = 'position:fixed;inset:auto;left:0;top:0;margin:0;padding:0;border:0;background:none;overflow:visible;' +
+            'width:24px;height:24px;pointer-events:none;transition:none';
+        el.innerHTML = '<svg width="24" height="24" viewBox="0 0 24 24" style="filter:drop-shadow(0 1px 2px rgba(0,0,0,.4))">' +
+            '<path d="M3 2 L3 19 L7.5 14.8 L10.6 21.5 L13.4 20.3 L10.4 13.7 L16.5 13.7 Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+        document.documentElement.appendChild(el);
+        raise();
+        if (saved) place(saved[0], saved[1]);
+    };
+    window.__qaCursor = place;
+    window.__qaCursorPress = () => {
+        if (!el) return;
+        const ring = document.createElement('div');
+        ring.setAttribute('popover', 'manual');
+        const box = el.style.transform.match(/-?[0-9.]+/g) || [0, 0];
+        ring.style.cssText = 'position:fixed;inset:auto;left:' + (box[0] - 14) + 'px;top:' + (box[1] - 14) + 'px;width:28px;height:28px;margin:0;padding:0;' +
+            'border:3px solid rgba(255,140,0,.9);border-radius:50%;background:rgba(255,140,0,.18);pointer-events:none;transition:transform .35s ease-out,opacity .35s ease-out';
+        document.documentElement.appendChild(ring);
+        try { ring.showPopover(); } catch (e) {}
+        raise();
+        requestAnimationFrame(() => { ring.style.transform = 'scale(1.8)'; ring.style.opacity = '0'; });
+        setTimeout(() => ring.remove(), 450);
+    };
+    addEventListener('mousemove', (event) => place(event.clientX, event.clientY), true);
+    if (document.documentElement) install(); else addEventListener('DOMContentLoaded', install);
+})();`;
+
 async function start({ width = 1280, height = 800 } = {}) {
     fs.rmSync(OUT, { recursive: true, force: true });
     fs.mkdirSync(path.join(OUT, 'shots'), { recursive: true });
@@ -108,6 +156,7 @@ async function start({ width = 1280, height = 800 } = {}) {
         viewport: { width, height },
         recordVideo: { dir: path.join(OUT, 'video'), size: { width, height } },
     });
+    await context.addInitScript(CURSOR_SCRIPT);
     const page = await context.newPage();
     const startedAt = Date.now();
     const cues = [];
@@ -218,7 +267,48 @@ async function start({ width = 1280, height = 800 } = {}) {
         return video;
     };
 
-    return { browser, context, page, caption, card, go, login, snap, showSelect, finish };
+    /*
+     * The drawn cursor. Playwright's own clicks jump straight to the target, so `click` and `type` glide
+     * the cursor there first, in an eased curve, and pause before pressing. Positions are pushed to the
+     * page directly as well as through mouse events, so the cursor keeps moving over iframes (card fields).
+     */
+    let at = { x: width * (0.3 + Math.random() * 0.4), y: height * (0.3 + Math.random() * 0.3) };
+    const target = (t) => (typeof t === 'string' ? page.locator(t).first() : t);
+    const moveTo = async (t) => {
+        const loc = target(t);
+        await loc.scrollIntoViewIfNeeded();
+        const box = await loc.boundingBox();
+        if (!box) return;
+        const to = { x: box.x + box.width * (0.4 + Math.random() * 0.2), y: box.y + box.height * (0.4 + Math.random() * 0.2) };
+        const from = at;
+        const distance = Math.hypot(to.x - from.x, to.y - from.y);
+        const steps = Math.max(8, Math.min(40, Math.round(distance / 18)));
+        const bend = { x: (from.y - to.y) * 0.15, y: (to.x - from.x) * 0.15 };
+        for (let i = 1; i <= steps; i++) {
+            const k = i / steps;
+            const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+            const arc = Math.sin(Math.PI * e);
+            const x = from.x + (to.x - from.x) * e + bend.x * arc;
+            const y = from.y + (to.y - from.y) * e + bend.y * arc;
+            await page.mouse.move(x, y);
+            await page.evaluate(([px, py]) => window.__qaCursor && window.__qaCursor(px, py), [x, y]).catch(() => {});
+            await sleep(12);
+        }
+        at = to;
+        await sleep(120 + Math.random() * 180);
+    };
+    const click = async (t, options) => {
+        await moveTo(t);
+        await page.evaluate(() => window.__qaCursorPress && window.__qaCursorPress()).catch(() => {});
+        await target(t).click(options);
+    };
+    /* Click a field, then type at a person's pace. */
+    const type = async (t, text) => {
+        await click(t);
+        await target(t).pressSequentially(text, { delay: 55 + Math.random() * 45 });
+    };
+
+    return { browser, context, page, caption, card, go, login, snap, showSelect, finish, click, type, moveTo };
 }
 
 module.exports = {
