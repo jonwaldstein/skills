@@ -53,7 +53,30 @@ function kokoroSpeak(text, file) {
  * Kokoro model through QA_KOKORO_PYTHON (default ~/.local/share/kokoro/.venv/bin/python); any other value is a
  * macOS `say` voice.
  */
+/*
+ * Captions stay as written; the voice hears letters spelled out. Voice models read a short all-caps or
+ * lowercase-code token as a word ("give-qa" as "give kaa", "E2E" as "eetwee"), so acronyms become
+ * dotted letters ("Q.A."). Spaced letters fail: a lone "A" before a word is read as the article. SAY_AS_WORD keeps the ones people do say as words, and SPOKEN adds whole-term fixes.
+ */
+const SAY_AS_WORD = new Set(['JSON', 'YAML', 'NASA', 'OK', 'SOFT']);
+const SPOKEN = { 'give-qa': 'give Q.A.', 'wp-env': 'W.P. env', 'WP-CLI': 'W.P. C.L.I.', npm: 'N.P.M.', npx: 'N.P.X.', gh: 'G.H.' };
+const SPELLED = ['qa', 'e2e', 'wp', 'cli', 'php', 'ui', 'url', 'api', 'ci', 'pr', 'sql', 'svn'];
+const spell = (token) => token.toUpperCase().split('').join('.') + '.';
+function pronounce(text) {
+    let out = text;
+    for (const [term, said] of Object.entries(SPOKEN)) {
+        out = out.replace(new RegExp(`(?<![\\w-])${term.replace(/[-]/g, '\\-')}(?![\\w-])`, 'g'), said);
+    }
+    out = out.replace(new RegExp(`\\b(${SPELLED.join('|')})\\b`, 'gi'), (m) => spell(m));
+    return out.replace(/\b[A-Z][A-Z0-9]{1,4}s?\b/g, (m) => {
+        const plural = m.length > 2 && m.endsWith('s') && m.slice(0, -1) === m.slice(0, -1).toUpperCase();
+        const core = plural ? m.slice(0, -1) : m;
+        return SAY_AS_WORD.has(core) ? m : spell(core) + (plural ? "'s" : '');
+    });
+}
+
 async function speak(text, file) {
+    text = pronounce(text);
     if (KOKORO) {
         await kokoroSpeak(text, file);
     } else {
@@ -198,4 +221,5 @@ async function start({ width = 1280, height = 800 } = {}) {
     return { browser, context, page, caption, card, go, login, snap, showSelect, finish };
 }
 
-module.exports = { start, checkout, sleep, BASE, OUT };
+module.exports = {
+    pronounce, start, checkout, sleep, BASE, OUT };

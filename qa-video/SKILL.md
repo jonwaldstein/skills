@@ -86,6 +86,9 @@ Voice-over (optional):
 - Write captions to be heard:
   - Short, plain sentences.
   - Spell out symbols, and keep URLs and code on screen, not in the caption.
+  - Acronyms are spelled out for the voice only (`pronounce()` in recorder.js): "give-qa" becomes
+    "give Q.A.", "E2E" becomes "E.2.E.". Use dots, not spaces: a lone "A" before a word is read as
+    the article. Add a term to `SPOKEN` or `SAY_AS_WORD` when the voice gets one wrong.
   - Keep cards under about 12 seconds of speech.
 - Check the result:
   - `ffprobe` should list an `opus` audio stream.
