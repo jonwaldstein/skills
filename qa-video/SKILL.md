@@ -55,6 +55,8 @@ The cursor:
   glide the cursor to the target, pause, show a ring on the press, and type at a person's pace.
   A plain `page.click` jumps there instead, which is fine for setup the viewer doesn't need to see.
 - `moveTo(selector)` points at something without clicking, for "this is the new setting" moments.
+- `login()` signs in behind the scenes, so the login screen never appears in the video. Call `go()`
+  afterwards to open the first screen.
 - Don't leave the cursor resting on a link: Chromium shows the link's address in the corner.
   `moveTo` an empty part of the page before a caption that holds the screen.
 

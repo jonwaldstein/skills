@@ -121,7 +121,7 @@ const CURSOR_SCRIPT = `(() => {
             '<path d="M3 2 L3 19 L7.5 14.8 L10.6 21.5 L13.4 20.3 L10.4 13.7 L16.5 13.7 Z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
         document.documentElement.appendChild(el);
         raise();
-        if (saved) place(saved[0], saved[1]);
+        if (saved) place(saved[0], saved[1]); else place(innerWidth * 0.55, innerHeight * 0.45);
     };
     window.__qaCursor = place;
     window.__qaCursorPress = () => {
@@ -225,13 +225,20 @@ async function start({ width = 1280, height = 800 } = {}) {
         await page.waitForLoadState('networkidle');
     };
 
+    /*
+     * Log in through a request that shares the browser's cookies, so the video never shows the login
+     * screen. The page stays where it is; `go()` to where the next step starts.
+     */
     const login = async (user = 'admin', pass = 'password') => {
         await context.clearCookies();
-        await page.goto(`${BASE}/wp-login.php`);
-        await page.fill('#user_login', user);
-        await page.fill('#user_pass', pass);
-        await page.click('#wp-submit');
-        await page.waitForURL(/wp-admin/);
+        await context.addCookies([{ name: 'wordpress_test_cookie', value: 'WP Cookie check', url: BASE }]);
+        await context.request.post(`${BASE}/wp-login.php`, {
+            form: { log: user, pwd: pass, testcookie: '1', 'wp-submit': 'Log In', redirect_to: `${BASE}/wp-admin/` },
+        });
+        const cookies = await context.cookies(BASE);
+        if (!cookies.some((c) => c.name.startsWith('wordpress_logged_in_'))) {
+            throw new Error(`Login as ${user} failed at ${BASE}/wp-login.php`);
+        }
     };
 
     /* A native <select> can't be captured open. Expand it into an on-page list for a few seconds instead. */
@@ -272,7 +279,7 @@ async function start({ width = 1280, height = 800 } = {}) {
      * the cursor there first, in an eased curve, and pause before pressing. Positions are pushed to the
      * page directly as well as through mouse events, so the cursor keeps moving over iframes (card fields).
      */
-    let at = { x: width * (0.3 + Math.random() * 0.4), y: height * (0.3 + Math.random() * 0.3) };
+    let at = { x: width * 0.55, y: height * 0.45 }; // where the drawn cursor starts on a fresh page
     const target = (t) => (typeof t === 'string' ? page.locator(t).first() : t);
     const moveTo = async (t) => {
         const loc = target(t);
